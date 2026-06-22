@@ -1,0 +1,118 @@
+export default class PauseMenu extends Phaser.Scene {
+    constructor() {
+        super({ key: 'PauseMenu' });
+    }
+
+    create() {
+        this.isRestarting = false;
+        const { width, height } = this.scale;
+
+        // Fundo escurecido - Cobrindo a tela toda
+        const fundoCor = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.7);
+        fundoCor.setScrollFactor(0);
+
+        // Container centralizado
+        this.pauseContainer = this.add.container(width / 2, height / 2);
+        this.pauseContainer.setScrollFactor(0);
+
+        // Painel Principal (Corrigido o Hexadecimal)
+        const painel = this.add.graphics();
+        painel.fillStyle(0x101f21, 0.9); // Cor sólida com alpha no segundo parâmetro
+        painel.fillRoundedRect(-200, -150, 400, 350, 20);
+        painel.lineStyle(4, 0x3498db);
+        painel.strokeRoundedRect(-200, -150, 400, 350, 20);
+
+        const title = this.add.text(0, -100, 'JOGO PAUSADO', {
+            fontSize: '40px',
+            fontFamily: 'Arial Black',
+            fill: '#ecf0f1'
+        }).setOrigin(0.5);
+
+        // Adiciona ao container ANTES de criar os botões
+        this.pauseContainer.add([painel, title]);
+
+        // Cria os botões e já os coloca no container
+        this.createButtons();
+
+        // Garante que o container apareça ACIMA do fundo
+        this.pauseContainer.setDepth(10); 
+
+        // Efeito de entrada
+        this.pauseContainer.setScale(0);
+        this.tweens.add({
+            targets: this.pauseContainer,
+            scale: 1,
+            duration: 300,
+            ease: 'Back.easeOut'
+        });
+
+        this.input.keyboard.on('keydown-ESC', () => this.resumeGame());
+    }
+
+    createButtons() {
+        const buttons = [
+            { text: 'Voltar', callback: () => this.resumeGame() },
+            { text: 'Reiniciar', callback: () => this.restartGame() },
+            { text: 'Menu', callback: () => this.goToMenu() }
+        ];
+
+        buttons.forEach((buttonData, index) => {
+            const y = 20 + (index * 60);
+            const hitZone = this.add
+                .rectangle(0, y, 280, 48, 0x3498db, 0.001)
+                .setInteractive({ useHandCursor: true });
+
+            const botao = this.add.text(0, y, buttonData.text, {
+                fontSize: '24px',
+                fill: '#ecf0f1',
+                fontFamily: 'Arial'
+            }).setOrigin(0.5);
+
+            hitZone.on('pointerover', () => botao.setStyle({ fill: '#3498db' }));
+            hitZone.on('pointerout', () => botao.setStyle({ fill: '#ecf0f1' }));
+            hitZone.on('pointerdown', () => buttonData.callback());
+
+            this.pauseContainer.add([hitZone, botao]);
+        });
+    }
+
+    resumeGame() {
+    const mainScene = this.scene.get('MainScene');
+    if (mainScene) {
+        mainScene.resumeGame();  // ← Isso chama o método COMPLETO da MainScene
+    }
+    this.scene.stop();
+}
+
+    async restartGame() {
+        if (this.isRestarting) return;
+        this.isRestarting = true;
+
+        const mainScene = this.scene.get('MainScene');
+        const selectedClassKey = mainScene?.selectedClassKey;
+        const selectedGameMode = mainScene?.selectedGameMode || mainScene?.gameMode;
+
+        mainScene?.saveCurrentRanking?.();
+        this.scene.stop('PauseMenu');
+
+        if (mainScene?.restartRun) {
+            mainScene.restartRun({ selectedClassKey, selectedGameMode });
+        } else {
+            this.scene.stop('MainScene');
+            this.scene.start('MainScene', { selectedClassKey, selectedGameMode });
+        }
+    }
+
+    async goToMenu() {
+        const mainScene = this.scene.get('MainScene');
+        await mainScene?.saveCurrentRanking?.();
+
+        if (mainScene?.returnToMenu) {
+            mainScene.returnToMenu();
+        } else {
+            this.scene.stop('PauseMenu');
+            this.scene.stop('MainScene');
+            this.scene.start('MenuScene');
+        }
+    }
+}
